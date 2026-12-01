@@ -37,10 +37,10 @@ urls.Repository = "https://github.com/eggplants/cookiecutter-python"
 [dependency-groups]
 dev = [
   "cookiecutter>=2.6",
-  "pymarkdownlnt>=0.9.41",
+  "pymarkdownlnt>=0.9.42",
   "pyproject-fmt-py>=0",
-  "pytest>=9.0.2",
-  "pyyaml>=6",
+  "pytest>=9.2.0",
+  "pyyaml>=6.0.4",
 ]
 
 [tool.uv]
