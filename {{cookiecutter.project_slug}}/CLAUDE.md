@@ -29,11 +29,14 @@ mise run pre-commit                    # ruff + ty + pymarkdown + pyproject-fmt
 mise run ci                            # pre-commit + pytest-cov -- what CI runs
 mise run build                         # build sdist + wheel
 mise run docs                          # pdoc API docs into ./docs
-mise run pinup                         # update the pinned action/image digests
 {%- if cookiecutter.use_pyinstaller == "yes" and cookiecutter.project_type == "cli" %}
 mise run build-binary                  # PyInstaller standalone binary into ./dist
 {%- endif %}
 ```
+
+Renovate (`.github/renovate.json`) raises the action{% if cookiecutter.use_docker == "yes" and cookiecutter.project_type == "cli" %} and image{% endif %} digests, the tools in
+`mise.toml` and `uv.lock` once a month. The tool versions in `mise.toml` are exact for its
+sake: it leaves a tool set to `latest` alone.
 
 The venv is tied to the absolute repo path (`uv sync` bakes it into script shebangs). If the
 repo directory gets renamed or moved, delete `.venv/` and `uv sync` again rather than debugging

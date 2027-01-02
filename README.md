@@ -37,7 +37,7 @@ cookiecutter gh:eggplants/cookiecutter-python -o path/to/dir
 | `use_docker` | `yes` | `Dockerfile` plus the multi-arch GHCR jobs in `release.yml` |
 | `use_distroless` | `no` | Runs the image on a distroless base instead of `python:*-slim` |
 | `use_pyinstaller` | `no` | `packaging/` plus `build-binaries.yml` for standalone binaries |
-| `min_age` | `7` | Days a release must age before it is used: `mise` installs, Dependabot cooldowns and `mise run pinup` |
+| `min_age` | `7` | Days a release must age before it is used: `mise` installs, Renovate updates and the digests pinned at generation |
 | `create_github_repo` | `no` | `yes` makes the post-generation hook `gh repo create` the private repository, push the first commit, restrict merges to merge commits and turn immutable releases on |
 
 ## License

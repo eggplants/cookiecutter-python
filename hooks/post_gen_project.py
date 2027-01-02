@@ -16,6 +16,7 @@ CREATE_GITHUB_REPO = "{{ cookiecutter.create_github_repo }}" == "yes"
 PACKAGE_NAME = "{{ cookiecutter.package_name }}"
 GITHUB_REPO = "{{ cookiecutter.github_username }}/{{ cookiecutter.project_slug }}"
 PROJECT_DESCRIPTION = "{{ cookiecutter.project_description }}"
+MIN_AGE = "{{ cookiecutter.min_age }}"
 
 ROOT = Path.cwd()
 
@@ -115,11 +116,15 @@ def prune() -> None:
 
 
 def prime() -> None:
-    """Lock the dependencies, pin the actions and make the first commit."""
-    # `uv lock` and `mise run pinup` first, so the lock file and the pinned
-    # digests land in the initial `git add`.
+    """Lock the dependencies, pin the digests and make the first commit."""
+    # All of it before `git init`, so the lock file and the pinned digests land
+    # in the initial `git add`. Renovate keeps the digests current from there
+    # on, so pinact and dockerfile-pin are not tools of the project: they run
+    # here only where the machine has them.
     run("uv", "lock", "--quiet")
-    run("mise", "run", "pinup")
+    run("pinact", "run", "-u", "--min-age", MIN_AGE)
+    if (ROOT / "Dockerfile").exists():
+        run("dockerfile-pin", "run", "-u", "--write", "--min-age", MIN_AGE)
     if not run("git", "init", "--initial-branch=master", "--quiet"):
         return
     if not (run("git", "add", "--all") and run("git", "commit", "--quiet", "-m", "init")):

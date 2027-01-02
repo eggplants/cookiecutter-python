@@ -1,17 +1,10 @@
 [settings]
-# Nothing newer than this is installed: a release needs to survive
-# `min_age` days of other people finding its problems first.
 minimum_release_age = "{{ cookiecutter.min_age }}d"
 
 [tools]
-{%- if cookiecutter.use_docker == "yes" and cookiecutter.project_type == "cli" %}
-"aqua:azu/dockerfile-pin" = "latest" # [skip ci]
-{%- endif %}
-claude = "latest" # [skip ci]
-pinact = "latest" # [skip ci]
-usage = "latest" # [skip ci]
-python = "latest"
-uv = "latest"
+usage = "7.7.0" # [skip ci]
+python = "3.15.3"
+uv = "0.14.0"
 
 [tasks.ruff]
 description = "Run Ruff"
@@ -66,15 +59,6 @@ depends = ["ruff", "ty", "pymarkdown", "pyproject-fmt"]
 [tasks.ci]
 description = "Run CI checks"
 depends = ["pre-commit", "pytest-cov"]
-
-[tasks.pinup]
-description = "Update the pinned action and image digests"
-run = [
-  "pinact run -u --min-age {{ cookiecutter.min_age }}",
-{%- if cookiecutter.use_docker == "yes" and cookiecutter.project_type == "cli" %}
-  "dockerfile-pin run -u --write --min-age {{ cookiecutter.min_age }}",
-{%- endif %}
-]
 
 [tasks.uv-sync]
 description = "Sync UV dependencies"

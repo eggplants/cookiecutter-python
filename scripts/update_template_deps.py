@@ -2,9 +2,13 @@
 
 The template tree is Jinja, so uv cannot read its pyproject.toml directly: a
 project is baked into a scratch directory, `uv sync -U` runs there, and the
-locked versions are written back as the lower bounds in the template. The
-workflows and the Dockerfile are line-based enough for pinact and
-dockerfile-pin to update in place.
+locked versions are written back as the lower bounds in the template. Its
+mise.toml cannot be read by Renovate either, so the tool versions come from
+this repository's own, which Renovate does keep current. The workflows are
+line-based enough for pinact to update in place.
+
+The image digests are not in here: the tags in the template's Dockerfile are
+Jinja, so the post-generation hook pins them in the baked project instead.
 """
 
 from __future__ import annotations
@@ -23,9 +27,11 @@ from cookiecutter.main import cookiecutter
 ROOT = Path(__file__).resolve().parent.parent
 TEMPLATE_DIR = ROOT / "{{cookiecutter.project_slug}}"
 TEMPLATE_PYPROJECT = TEMPLATE_DIR / "pyproject.toml"
+TEMPLATE_MISE = TEMPLATE_DIR / "mise.toml"
 # Every optional file switched on, so nothing the template can emit is missed.
 BAKE_CONTEXT = {"project_type": "cli", "use_docker": "yes", "use_pyinstaller": "yes"}
 LOWER_BOUND = re.compile(r'"(?P<name>[A-Za-z0-9._-]+)>=(?P<version>[0-9][0-9.]*)"')
+TOOL_VERSION = re.compile(r'^(?P<name>[A-Za-z0-9_-]+) = "(?P<version>[^"]+)"', re.MULTILINE)
 
 
 def normalize(name: str) -> str:
@@ -80,12 +86,33 @@ def bump_lower_bounds(versions: dict[str, str]) -> None:
     TEMPLATE_PYPROJECT.write_text(LOWER_BOUND.sub(replace, text), encoding="utf-8")
 
 
+def sync_tool_versions() -> None:
+    """Give each tool in the template's mise.toml the version this repository pins."""
+    versions = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tools"]
+
+    def replace(match: re.Match[str]) -> str:
+        name, current = match["name"], match["version"]
+        wanted = versions.get(name)
+        if isinstance(wanted, dict):
+            wanted = wanted.get("version")
+        if not isinstance(wanted, str) or wanted == current:
+            return match[0]
+        print(f"{name}: {current} -> {wanted}", file=sys.stderr)
+        return f'{name} = "{wanted}"'
+
+    # Only the `[tools]` table, which the first blank line ends: a task further
+    # down may well have a key named like a tool.
+    head, table, rest = TEMPLATE_MISE.read_text(encoding="utf-8").partition("[tools]\n")
+    tools, gap, tail = rest.partition("\n\n")
+    TEMPLATE_MISE.write_text(head + table + TOOL_VERSION.sub(replace, tools) + gap + tail, encoding="utf-8")
+
+
 def main() -> None:
-    """Update the Python bounds, the pinned actions and the image digests."""
+    """Update the Python bounds, the mise tools and the pinned actions."""
     min_age = json.loads((ROOT / "cookiecutter.json").read_text(encoding="utf-8"))["min_age"]
     bump_lower_bounds(locked_versions())
+    sync_tool_versions()
     run("pinact", "run", "-u", "--min-age", min_age, cwd=TEMPLATE_DIR)
-    run("dockerfile-pin", "run", "-u", "--write", "--min-age", min_age, "-f", "Dockerfile", cwd=TEMPLATE_DIR)
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import ast
 import datetime as dt
+import json
 import re
 import tomllib
 from typing import TYPE_CHECKING
@@ -28,6 +29,11 @@ def parse_every_workflow(root: Path) -> dict[str, dict]:
     }
 
 
+def renovate_config(root: Path) -> dict:
+    """Load the generated Renovate config, failing on invalid JSON."""
+    return json.loads((root / ".github" / "renovate.json").read_text(encoding="utf-8"))
+
+
 ALWAYS_PRESENT = [
     "pyproject.toml",
     "TODO.md",
@@ -36,7 +42,7 @@ ALWAYS_PRESENT = [
     "CLAUDE.md",
     "LICENSE.txt",
     ".gitignore",
-    ".github/dependabot.yml",
+    ".github/renovate.json",
     ".github/workflows/ci.yml",
     ".github/workflows/docs.yml",
     ".github/workflows/release.yml",
@@ -160,6 +166,38 @@ def test_binaries_take_over_creating_the_release(bake):
     binaries = workflows["build-binaries.yml"]
     assert binaries["jobs"]["release"]["needs"] == "build"
     assert len(binaries["jobs"]["build"]["strategy"]["matrix"]["include"]) == 6
+
+
+@pytest.mark.parametrize(
+    ("answers", "groups"),
+    [
+        ({"use_docker": "no"}, ["github-actions", "mise tools"]),
+        ({"project_type": "library"}, ["github-actions", "mise tools"]),
+        ({}, ["github-actions", "mise tools", "docker images"]),
+        ({"use_distroless": "yes"}, ["github-actions", "mise tools", "docker images", "docker python version"]),
+    ],
+)
+def test_renovate_groups_what_the_project_ships(bake, answers, groups):
+    # The Dockerfile rules are the only ones that vary. The last one holds a new
+    # Python back until `ENV PYTHONPATH` is edited by hand, and only the
+    # distroless image has that line.
+    rules = renovate_config(bake(**answers))["packageRules"]
+    assert [rule["groupName"] for rule in rules] == groups
+
+
+def test_min_age_reaches_mise_and_renovate(bake):
+    project = bake(min_age="14")
+    assert renovate_config(project)["minimumReleaseAge"] == "14 days"
+    mise = tomllib.loads((project / "mise.toml").read_text(encoding="utf-8"))
+    assert mise["settings"]["minimum_release_age"] == "14d"
+
+
+def test_mise_tools_are_exact_versions(bake):
+    # Renovate raises an exact version and leaves a tool set to `latest` alone.
+    tools = tomllib.loads((bake() / "mise.toml").read_text(encoding="utf-8"))["tools"]
+    assert set(tools) >= {"python", "uv"}
+    for name, version in tools.items():
+        assert re.fullmatch(r"\d+(\.\d+)+", version), name
 
 
 @pytest.mark.parametrize("project_name", ["Apple Pie", "Test Hoge", "Zebra Tool"])
